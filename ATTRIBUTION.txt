@@ -1,0 +1,27 @@
+This repository adapts two prior works:
+
+1. Lab content and attack steps:
+   SEED Labs - "Heartbleed Attack Lab"
+   Wenliang Du, Syracuse University
+   https://seedsecuritylabs.org/Labs_16.04/Crypto/Crypto_Heartbleed/
+   Copyright (c) 2016 by Wenliang Du, licensed CC BY-NC-SA 4.0.
+   Used here for educational, non-commercial training purposes, with the
+   task text rewritten/restructured into CyberRangeCZ's flag-based level
+   format rather than reproduced verbatim.
+
+   The exploit tool provisioning/roles/attacker/files/attack-code/attack.py
+   originates from a public gist (https://gist.github.com/eelsivart/10174134),
+   modified by Haichao Zhang for the SEED lab; the author disclaims copyright.
+
+2. Repository structure and sandbox/training conventions:
+   library-junior-hacker
+   https://github.com/cyberrangecz/library-junior-hacker
+   Based on the game design from junior-hacker
+   (https://gitlab.ics.muni.cz/muni-kypo-trainings/games/junior-hacker)
+   Cybersecurity Laboratory, Faculty of Informatics, Masaryk University
+   Leading author: Miriam Gáliková
+   Contributors/Consultants: Valdemar Švábenský, Jan Vykopal
+
+The game design of this project is licensed under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0):
+https://creativecommons.org/licenses/by/4.0

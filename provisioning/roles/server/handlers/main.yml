@@ -1,0 +1,6 @@
+---
+# Restart the vulnerable service on demand (e.g. if a task notifies a config change).
+- name: restart heartbleed-server
+  shell: "{{ compose_cmd.stdout | default('docker compose') }} restart heartbleed-server"
+  args:
+    chdir: /home/trainee/Labsetup

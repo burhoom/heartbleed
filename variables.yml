@@ -1,0 +1,21 @@
+# APG (automatic variable generation) definitions for CyberRangeCZ.
+# Lives at the repo ROOT, next to topology.yml. Each sandbox in the student pool
+# receives its own unique generated values, so two students never share a flag.
+#
+# The platform grades a student's submission against THESE values, so provisioning
+# must plant the generated value verbatim (never self-generate a flag):
+#   * flag_task1 / flag_task2 are pushed through the vulnerable TLS server's memory
+#     by the "activity daemon" so the Heartbleed leak can capture them.
+#   * flag_task3 is released only once the student rebuilds the server with the patch.
+
+flag_task1:
+  type: password
+  length: 16
+
+flag_task2:
+  type: password
+  length: 16
+
+flag_task3:
+  type: password
+  length: 16

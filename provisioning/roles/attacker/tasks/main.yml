@@ -1,0 +1,44 @@
+---
+# The attacker workstation. The student logs in here (trainee / Password123) and runs
+# the Heartbleed exploit against the victim server. This box needs NO Docker and NO TLS
+# service - just the exploit script, a Python 2 interpreter to run it, and name
+# resolution for the victim.
+
+- name: Add /etc/hosts aliases (attacker, server, www.heartbleedlabelgg.com)
+  loop: "{{ aliases | dict2items }}"
+  lineinfile:
+    path: /etc/hosts
+    line: "{{ item.value }} {{ item.key }}"
+
+# attack.py has a `#!/usr/bin/python` shebang and uses Python 2 syntax (`print '...'`),
+# so it MUST run under Python 2. The SEED Ubuntu 20.04 image ships Python 3 only, and
+# `apt install python2` creates /usr/bin/python2 but NOT /usr/bin/python - so
+# `./attack.py` would fail with "python: not found". Install python2 and point
+# /usr/bin/python at it so the lab sheet's `./attack.py ...` works verbatim.
+- name: Install Python 2 (required to run attack.py)
+  apt:
+    name:
+      - python2
+    update_cache: yes
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+
+- name: Point /usr/bin/python at python2 (only if nothing already provides it)
+  ansible.builtin.command: update-alternatives --install /usr/bin/python python /usr/bin/python2 1
+  args:
+    creates: /usr/bin/python
+
+- name: Ship the exploit code to the student's home
+  copy:
+    src: attack-code/
+    dest: /home/trainee/Labsetup/attack-code/
+    owner: trainee
+    group: trainee
+    mode: "0755"
+
+- name: Make attack.py executable
+  file:
+    path: /home/trainee/Labsetup/attack-code/attack.py
+    mode: "0755"
+    owner: trainee
+    group: trainee

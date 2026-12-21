@@ -1,0 +1,11 @@
+---
+# Basic configuration common to both lab hosts (attacker + server).
+
+- name: Install common utilities
+  apt:
+    name:
+      - net-tools
+      - curl
+      - unzip
+      - ca-certificates
+    update_cache: yes

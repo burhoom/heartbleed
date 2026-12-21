@@ -1,0 +1,90 @@
+---
+# Victim server: install Docker, ship the Labsetup, BUILD BOTH images (vulnerable 1.0.1f
+# and patched 1.0.1g) at provisioning time, start the vulnerable service, and verify it
+# actually came up. Building both now means the Task 3 "bring up the fix" step is an
+# instant `up` for the student instead of a multi-minute build inside the sandbox.
+
+- name: Add /etc/hosts aliases (attacker, server, www.heartbleedlabelgg.com)
+  loop: "{{ aliases | dict2items }}"
+  lineinfile:
+    path: /etc/hosts
+    line: "{{ item.value }} {{ item.key }}"
+
+- name: Install Docker engine and the Compose v2 plugin
+  apt:
+    name:
+      - docker.io
+      - docker-compose-v2      # provides `docker compose`
+    state: present
+    update_cache: true
+  register: docker_install
+  ignore_errors: true
+
+- name: Fallback - install the standalone docker-compose if the plugin is unavailable
+  apt:
+    name: docker-compose
+    state: present
+  when: docker_install is failed
+  ignore_errors: true
+
+- name: Ensure Docker is running and enabled on boot
+  service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Ship the Labsetup (Dockerfile, compose, vendored OpenSSL sources, server-code)
+  copy:
+    src: Labsetup/
+    dest: /home/trainee/Labsetup/
+    owner: trainee
+    group: trainee
+    mode: "0755"
+
+- name: Create the Task 3 result directory (patched server writes the flag here; student reads it)
+  file:
+    path: /home/trainee/Labsetup/task3-result
+    state: directory
+    owner: trainee
+    group: trainee
+    mode: "0755"
+
+- name: Pick the compose command (v2 plugin vs standalone)
+  shell: if docker compose version >/dev/null 2>&1; then echo "docker compose"; else echo "docker-compose"; fi
+  register: compose_cmd
+  changed_when: false
+
+# Build BOTH images up front. The patched image is built but NOT started (it is under a
+# compose profile), so the student's Task 3 is just `up -d` - no build, no internet needed.
+- name: Build the vulnerable (1.0.1f) and patched (1.0.1g) images
+  shell: "{{ compose_cmd.stdout }} --profile fixed build"
+  args:
+    chdir: /home/trainee/Labsetup
+  environment:
+    DOCKER_BUILDKIT: "0"
+
+- name: Start the VULNERABLE Heartbleed server
+  # Flags come from THIS task's environment only - no .env file is written to disk,
+  # so the flags never sit in a world-readable file next to the compose file.
+  shell: "{{ compose_cmd.stdout }} up -d heartbleed-server"
+  args:
+    chdir: /home/trainee/Labsetup
+  environment:
+    FLAG_TASK1: "{{ flag_task1 }}"
+    FLAG_TASK2: "{{ flag_task2 }}"
+    FLAG_TASK3: "{{ flag_task3 }}"   # referenced only by the fixed service; harmless here
+
+- name: Give the container a moment to finish starting
+  pause:
+    seconds: 10
+
+- name: Verify the vulnerable container is actually running
+  shell: "docker inspect -f '{% raw %}{{.State.Running}}{% endraw %}' heartbleed-server"
+  register: hb_running
+  changed_when: false
+  failed_when: hb_running.stdout.strip() != "true"
+
+- name: Dump container logs if it is not running (surfaces build/run errors in the job output)
+  shell: docker logs heartbleed-server
+  when: hb_running.stdout.strip() != "true"
+  ignore_errors: true

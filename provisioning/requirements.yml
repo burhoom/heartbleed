@@ -1,0 +1,25 @@
+# External community Ansible roles pulled at build time, in the exact form the
+# CyberRangeCZ platform expects (a bare top-level list, pinned versions). This
+# mirrors the proven requirements.yml from the Mitnick scenario - do NOT wrap it
+# in a `roles:` key and do NOT use `version: master`, both of which caused the
+# roles to resolve incorrectly on this platform instance.
+
+- name: chrony
+  src: https://github.com/cyberrangecz/ansible-role-chrony.git
+  scm: git
+  version: 1.0.1
+
+- name: hosts-aliases
+  src: https://github.com/cyberrangecz/ansible-role-hosts-aliases.git
+  scm: git
+  version: 1.0.0
+
+- name: user-access
+  src: https://github.com/cyberrangecz/ansible-role-user-access.git
+  scm: git
+  version: v1.0.0
+
+- name: sandbox-logging
+  src: https://github.com/cyberrangecz/ansible-role-sandbox-logging.git
+  scm: git
+  version: v1.0.0

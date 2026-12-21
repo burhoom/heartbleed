@@ -1,0 +1,178 @@
+{
+  "title": "Heartbleed Attack (CVE-2014-0160)",
+  "description": "A hands-on lab on the Heartbleed bug in OpenSSL 1.0.1-1.0.1f. Students leak secrets straight out of a victim server's memory with the classic attack.py tool, explore how the heartbeat payload-length field drives the leak, and then patch the server and verify the fix. Adapted from the SEED 'Heartbleed Attack Lab' by Wenliang Du.",
+  "prerequisites": [
+    "Comfort with a Linux terminal and SSH",
+    "Basic understanding of TLS/SSL and the client-server model",
+    "No prior exploit-development experience required"
+  ],
+  "outcomes": [
+    "Explain what the Heartbleed bug is and why an over-read leaks server memory.",
+    "Run the Heartbleed attack and extract secrets (credentials, private messages) from a live server.",
+    "Describe the role of the heartbeat payload-length field and find the benign boundary.",
+    "Identify the missing bounds check in the vulnerable code and state the correct fix."
+  ],
+  "state": "UNRELEASED",
+  "show_stepper_bar": true,
+  "levels": [
+    {
+      "title": "Introduction",
+      "level_type": "INFO_LEVEL",
+      "order": 0,
+      "estimated_duration": 0,
+      "minimal_possible_solve_time": null,
+      "content": "# General information: please read carefully\n\n* This training is worth **20 points**. Each level lists its own **max_score**.\n* Using a hint costs points (shown next to each hint, from **-0.5** to **-2** points). Hints are optional.\n* **Every flag in this training is unique to your own sandbox.** Two students who perform the exact same steps will get two different correct flags - do not copy a flag from anyone else, it will simply be wrong for you.\n* Read every task fully before you start typing commands.\n* This game is for educational purposes only. Unauthorized use of the tools and techniques covered here against systems you do not own or do not have written permission to test is illegal.\n\n# Storyline\n\nThe Heartbleed bug (CVE-2014-0160) is a severe implementation flaw in the OpenSSL library (versions **1.0.1 through 1.0.1f**). It lets an attacker read chunks of memory out of a vulnerable server - session keys, usernames, passwords, private messages, even the server's private key.\n\nThe flaw is in the **Heartbeat** protocol, a keep-alive mechanism for TLS. A client sends a *HeartbeatRequest* carrying some payload plus a *payload length*, and the server echoes that many bytes back. The vulnerable code trusts the length field blindly: ask it to echo 1000 bytes while sending only 3, and it copies 3 of yours plus **997 bytes of whatever sits next to them in memory**.\n\nYou have two machines in an isolated lab network:\n\n* **attacker** (`10.9.0.10`) - your workstation. The exploit `attack.py` is in `~/Labsetup/attack-code/`. This is the only host you get login credentials for.\n* **server** (`10.9.0.5`) - the victim. It runs a Heartbleed-vulnerable TLS service on TCP **9443**, reachable as `www.heartbleedlabelgg.com`. A background process keeps logging in and messaging as the site admin, so there are always fresh secrets in the server's memory for you to steal.\n\nWork through the tasks in order. Each flag is a 16-character value you pull out of the server; submit exactly that value (without the `FLAGn-` prefix)."
+    },
+    {
+      "title": "Get Access",
+      "level_type": "ACCESS_LEVEL",
+      "order": 1,
+      "estimated_duration": 0,
+      "minimal_possible_solve_time": null,
+      "passkey": "start",
+      "cloud_content": "Your first task is to access the sandbox, where you will complete all following tasks. After you have successfully connected, submit the answer **`start`**.\n\n### Sandbox access\n1. In the topology overview on the right, right-click on **`attacker`** and then click on **`Open GUI`**, and a new pop-up window will appear.\n2. Login with username **`trainee`** and password **`Password123`**.\n\nAlternatively, you can use SSH to connect to the machine. SSH access makes it easier to copy-paste commands and flags, but requires more steps to set up. See [documentation](https://docs.platform.cyberrange.cz/user-guide-advanced/sandboxes/sandbox-access/#user-access) for more details.\n\nConfirm you can reach the victim and that the exploit is present, then submit the passkey `start`:\n\n```\ntrainee@attacker:~$ ping -c1 www.heartbleedlabelgg.com\ntrainee@attacker:~$ ls ~/Labsetup/attack-code\nattack.py  README.md\n```\n\nIf `attack.py` is there and the hostname resolves to `10.9.0.5`, you are ready.",
+      "local_content": "This sandbox has not been tested for use with a local sandbox."
+    },
+    {
+      "title": "Task 1: Launch the Heartbleed Attack",
+      "level_type": "TRAINING_LEVEL",
+      "order": 2,
+      "estimated_duration": 15,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "flag_task1",
+      "content": "## Steal a secret from the server's memory\n\nThe site admin is logged in and active, so the server's memory is full of session data. Launch the attack from your workstation and read what comes back.\n\n```\ntrainee@attacker:~$ cd ~/Labsetup/attack-code\ntrainee@attacker:~$ ./attack.py www.heartbleedlabelgg.com -p 9443 -n 20 -a loot.txt\n```\n\n- `-p 9443` - the vulnerable service's port (the script defaults to 443, so this is required).\n- `-n 20` - loop 20 times; a single leak may not catch what you want.\n- `-a loot.txt` - append the readable ASCII of the leaked memory to a file you can search.\n\nNow hunt for the admin's session secret. It is tagged with the prefix `FLAG1-`:\n\n```\ntrainee@attacker:~$ grep -a FLAG1 loot.txt\n```\n\nSubmit the **16-character value that follows `FLAG1-`** (do not include the `FLAG1-` prefix).\n\nIf nothing shows up, run the attack a few more times - the leak is a snapshot of whatever is in memory at that moment.",
+      "solution": "1. `cd ~/Labsetup/attack-code`\n2. Run the exploit against the vulnerable port, looping and saving ASCII:\n   `./attack.py www.heartbleedlabelgg.com -p 9443 -n 50 -a loot.txt`\n3. The attacker's heartbeat declares a payload length of `0x4000` (16 KB) while sending only a few bytes, so the server over-reads ~16 KB of adjacent heap into the response. That heap holds the plaintext of the admin's recent TLS traffic, including the line `secret=FLAG1-XXXXXXXXXXXXXXXX`.\n4. `grep -a FLAG1 loot.txt` surfaces it; submit the 16 characters after `FLAG1-`.\n\nWhy it works: the server copies `payload_length` bytes starting at the attacker's payload without checking that the attacker actually sent that many bytes - so the extra bytes come from the server's own memory.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Which port?",
+          "content": "The service is on TCP 9443, not 443. Pass `-p 9443` or the script will try to connect to the wrong port.",
+          "hint_penalty": 0.5,
+          "order": 0
+        },
+        {
+          "title": "The dump looks empty",
+          "content": "Increase the loop count (`-n 50`) and save readable output with `-a loot.txt`, then `grep -a FLAG1 loot.txt`. Each run is a fresh snapshot of memory, so keep trying.",
+          "hint_penalty": 1,
+          "order": 1
+        },
+        {
+          "title": "Found FLAG1- but which part do I submit?",
+          "content": "The leaked line looks like `secret=FLAG1-abc123...`. Submit only the 16 characters after the dash - that is the actual flag value.",
+          "hint_penalty": 1,
+          "order": 2
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 7,
+      "variant_answers": true,
+      "reference_solution": [
+        {
+          "state_name": "leaked_flag1",
+          "prereq_state": [],
+          "cmd": "./attack.py www.heartbleedlabelgg.com -p 9443 -n 20 -a loot.txt",
+          "cmd_type": "bash-command",
+          "cmd_regex": "\\./attack\\.py .*9443.*",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 2: Play with the Payload Length",
+      "level_type": "TRAINING_LEVEL",
+      "order": 3,
+      "estimated_duration": 20,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "flag_task2",
+      "content": "## How much you leak depends on the length you claim\n\nThe heartbeat request carries a **payload length** field. A benign client sets it to the real size of its payload; the attack lies and sets it large so the server over-reads.\n\nThe admin has also sent Boby a **long private message** that contains a second secret, tagged `FLAG2-`. Because that message is a bigger blob sitting further out in memory, a tiny leak may miss it while a full-size leak catches it. Experiment with the `-l` / `--length` option:\n\n```\n# Full-size leak (default 0x4000 = 16384):\ntrainee@attacker:~$ ./attack.py www.heartbleedlabelgg.com -p 9443 -n 30 -a loot.txt\n\n# Much smaller declared length:\ntrainee@attacker:~$ ./attack.py www.heartbleedlabelgg.com -p 9443 -l 0x015B\ntrainee@attacker:~$ ./attack.py www.heartbleedlabelgg.com -p 9443 --length 83\n```\n\nAs you shrink the length, watch for the message:\n`Server processed malformed heartbeat, but did not return any extra data.` - that is the **benign boundary**: at or below it, the server returns no extra memory.\n\nFind the admin's private message to Boby and submit the **16-character value after `FLAG2-`**.\n\nWhile you work, keep these in mind for your report:\n- **Q2.1** As the length decreases, what changes in the amount of data you get back?\n- **Q2.2** What is the boundary length at or below which no extra data is returned?",
+      "solution": "1. Run the attack at full length and grep for the message:\n   `./attack.py www.heartbleedlabelgg.com -p 9443 -n 50 -a loot.txt && grep -a FLAG2 loot.txt`\n   The private message line reads `...vault token is FLAG2-XXXXXXXXXXXXXXXX -- do not post it...`. Submit the 16 characters after `FLAG2-`.\n2. **Q2.1** The amount of extra (leaked) memory shrinks as the declared length shrinks. At `0x4000` you get ~16 KB of heap; at small values you get only a few bytes beyond your own payload, so the longer private message may no longer appear.\n3. **Q2.2** The boundary is the point where the declared length no longer exceeds the bytes the attacker actually sent. At or below it the server echoes only your own payload and prints `Server processed malformed heartbeat, but did not return any extra data.` Students find this empirically by bisecting the `-l` value.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "Where is FLAG2?",
+          "content": "It is inside the admin's private message to Boby ('vault token'). Use the full default length and loop a few times so the larger message lands in your leak, then `grep -a FLAG2 loot.txt`.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Finding the boundary",
+          "content": "Bisect the `-l` value. Start large (0x4000), then try smaller values. When you see 'did not return any extra data', you have crossed below the boundary.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 7,
+      "variant_answers": true,
+      "reference_solution": [
+        {
+          "state_name": "leaked_flag2",
+          "prereq_state": [
+            "leaked_flag1"
+          ],
+          "cmd": "./attack.py www.heartbleedlabelgg.com -p 9443 -l 0x4000 -a loot.txt",
+          "cmd_type": "bash-command",
+          "cmd_regex": "\\./attack\\.py .*(-l|--length).*",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    },
+    {
+      "title": "Task 3: Countermeasure and Bug Fix",
+      "level_type": "TRAINING_LEVEL",
+      "order": 4,
+      "estimated_duration": 17,
+      "minimal_possible_solve_time": null,
+      "answer": null,
+      "answer_variable_name": "flag_task3",
+      "content": "## Patch the server and prove the leak is gone\n\nThe real fix for Heartbleed is to move off the vulnerable OpenSSL. This lab ships a **patched build (OpenSSL 1.0.1g)** of the same service, already built and waiting. Your job is to bring it up, confirm the attack no longer works, and collect the proof.\n\nSSH into the victim and switch to the patched service:\n\n```\ntrainee@attacker:~$ ssh trainee@10.9.0.5            # password: Password123\ntrainee@server:~$ cd ~/Labsetup\ntrainee@server:~$ docker compose stop heartbleed-server\ntrainee@server:~$ docker compose --profile fixed up -d heartbleed-server-fixed\n```\n\nFrom the attacker, run the attack again:\n\n```\ntrainee@attacker:~$ ./attack.py www.heartbleedlabelgg.com -p 9443 -n 20\n```\n\nIt should now report `Server processed malformed heartbeat, but did not return any extra data.` (or that the server is not vulnerable). Once the patched service is live it writes your flag to a file on the server:\n\n```\ntrainee@server:~$ cat ~/Labsetup/task3-result/flag_task3.txt\nFLAG3-XXXXXXXXXXXXXXXX\n```\n\nSubmit the **16-character value after `FLAG3-`**.\n\n### For your lab report\nLook at the vulnerable code (reproduced below). Point out the problem and give the fix:\n\n```c\nn2s(p, payload);                 // read the attacker-supplied length\npl = p;                          // pointer to the attacker's payload\n...\nbuffer = OPENSSL_malloc(1 + 2 + payload + padding);\n...\nmemcpy(bp, pl, payload);         // copies 'payload' bytes starting at pl\n```\n\nThen comment on this exchange:\n- **Alice** says the cause is a missing bounds check during the buffer copy.\n- **Bob** says the cause is missing input validation.\n- **Eva** says we could just delete the length field from the packet to solve everything.",
+      "solution": "**Getting the flag:** `ssh trainee@10.9.0.5`, `cd ~/Labsetup`, `docker compose stop heartbleed-server`, `docker compose --profile fixed up -d heartbleed-server-fixed`. Re-run the attack from the attacker box; it now returns no extra data. `cat ~/Labsetup/task3-result/flag_task3.txt` and submit the value after `FLAG3-`.\n\n**The bug:** the code copies `payload` bytes from `pl` without ever checking that the attacker actually sent that many bytes. `payload` comes straight from the request's length field (`n2s(p, payload)`) and is used unchecked in both `OPENSSL_malloc` and `memcpy`, so `memcpy` reads past the end of the real request record into adjacent heap.\n\n**The fix (what OpenSSL 1.0.1g did):** reject any heartbeat whose claimed payload length is larger than the actual record. Before allocating/copying, add a bounds check such as:\n```c\nif (1 + 2 + 16 > s->s3->rrec.length)\n    return 0;                 // silently drop: not enough data even for a 0-length payload\nhbtype = *p++;\nn2s(p, payload);\nif (1 + 2 + payload + 16 > s->s3->rrec.length)\n    return 0;                 // drop: claimed payload exceeds what was actually received\npl = p;\n```\nThe copy length must be bounded by the real amount of received data, never by an attacker-controlled number.\n\n**On the discussion:** Alice is essentially right - the root cause is the missing bounds check before the copy (a classic buffer over-read). Bob is right in spirit: validating the input length against the real record size is exactly that check, so his and Alice's views are the same fix stated two ways. Eva is wrong: the length field is part of the protocol and is legitimately needed for variable-length payloads; removing it breaks the heartbeat feature and still would not teach the code to respect buffer boundaries. The problem is trusting the length, not having one.",
+      "solution_penalized": true,
+      "hints": [
+        {
+          "title": "How do I 'patch' it?",
+          "content": "On the server (`ssh trainee@10.9.0.5`, password Password123), in `~/Labsetup`: stop the vulnerable container, then start the fixed one with `docker compose --profile fixed up -d heartbleed-server-fixed`. The patched image is already built, so this is instant.",
+          "hint_penalty": 1,
+          "order": 0
+        },
+        {
+          "title": "Where is the flag?",
+          "content": "Once the patched service is running it writes `~/Labsetup/task3-result/flag_task3.txt` on the server. Submit the 16 characters after `FLAG3-`.",
+          "hint_penalty": 1,
+          "order": 1
+        }
+      ],
+      "incorrect_answer_limit": 10,
+      "attachments": [],
+      "max_score": 6,
+      "variant_answers": true,
+      "reference_solution": [
+        {
+          "state_name": "server_patched",
+          "prereq_state": [
+            "leaked_flag2"
+          ],
+          "cmd": "docker compose --profile fixed up -d heartbleed-server-fixed",
+          "cmd_type": "bash-command",
+          "cmd_regex": "docker compose .*fixed.*up.*",
+          "optional": false
+        }
+      ],
+      "mitre_techniques": [],
+      "expected_commands": [],
+      "commands_required": false
+    }
+  ],
+  "estimated_duration": 60,
+  "variant_sandboxes": true
+}

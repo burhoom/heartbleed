@@ -1,0 +1,44 @@
+# Two services share one Dockerfile via the OPENSSL_VERSION build arg.
+# Both publish host port 9443, so only one can run at a time -- that enforces the Task 3
+# workflow: stop the vulnerable server, then bring up the patched one.
+#
+# Flags are supplied from the *environment of the process that runs compose* (Ansible sets
+# them at provisioning time). There is deliberately NO .env file on disk, so the flags are
+# not sitting in a world-readable file next to the compose file.
+
+services:
+  # ---- The victim: Heartbleed-vulnerable (OpenSSL 1.0.1f). Started at provisioning. ----
+  heartbleed-server:
+    build:
+      context: .
+      args:
+        OPENSSL_VERSION: "1.0.1f"
+    image: heartbleed-server:1.0.1f
+    container_name: heartbleed-server
+    environment:
+      MODE: "vuln"
+      FLAG_TASK1: "${FLAG_TASK1}"   # churned through TLS memory by the activity daemon
+      FLAG_TASK2: "${FLAG_TASK2}"
+    ports:
+      - "9443:9443"
+    restart: unless-stopped
+
+  # ---- The fix: patched build (OpenSSL 1.0.1g). Task 3 brings this up. ----
+  # Under a compose profile so `up` does not start it by default (but it is BUILT at
+  # provisioning time via `--profile fixed build`, so Task 3 needs no build/internet).
+  heartbleed-server-fixed:
+    build:
+      context: .
+      args:
+        OPENSSL_VERSION: "1.0.1g"
+    image: heartbleed-server:1.0.1g
+    container_name: heartbleed-server-fixed
+    environment:
+      MODE: "fixed"
+      FLAG_TASK3: "${FLAG_TASK3}"   # released to ./task3-result when this service starts
+    ports:
+      - "9443:9443"
+    volumes:
+      - ./task3-result:/result
+    profiles: ["fixed"]
+    restart: unless-stopped

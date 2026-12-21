@@ -1,0 +1,56 @@
+name: heartbleed-attack-training
+
+# ---------------------------------------------------------------------------
+# Based on the SEED Labs "Heartbleed Attack Lab" (© Wenliang Du, CC BY-NC-SA 4.0).
+# Re-implemented as a CyberRangeCZ sandbox, following the same proven structure as
+# the "Mitnick Attack" scenario (burhoom/mitnick-attack-scenario): two hosts on one
+# shared LAN plus a router/WAN so the victim can build the vulnerable OpenSSL image.
+# ---------------------------------------------------------------------------
+
+hosts:
+  - name: attacker
+    base_box:
+      image: seed              # SEED Labs Ubuntu 20.04 image - same catalog name
+      mgmt_user: ubuntu        # the account the platform provisions over
+    flavor: m1.medium
+
+  - name: server
+    base_box:
+      image: seed
+      mgmt_user: ubuntu
+    flavor: m1.medium          # headroom for the docker build of OpenSSL 1.0.1f/g
+
+routers:
+  - name: router
+    base_box:
+      image: debian-12-x86_64
+      mgmt_user: debian
+    flavor: m1.small
+
+wan:
+  # Uplink so the victim has outbound internet for `docker build` (it pulls the
+  # gcc:4.9 base image; the OpenSSL source tarballs are vendored in-repo so the
+  # build does NOT depend on openssl.org being reachable).
+  name: internet-connection
+  cidr: 100.100.100.0/24
+
+networks:
+  - name: heartbleed-lan
+    cidr: 10.9.0.0/24
+    accessible_by_user: True   # True => students can Open GUI / SSH into these hosts
+
+net_mappings:
+  - host: attacker
+    network: heartbleed-lan
+    ip: 10.9.0.10
+
+  - host: server
+    network: heartbleed-lan
+    ip: 10.9.0.5               # www.heartbleedlabelgg.com
+
+router_mappings:
+  - router: router
+    network: heartbleed-lan
+    ip: 10.9.0.1
+
+groups: []
