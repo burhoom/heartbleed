@@ -62,6 +62,11 @@
     chdir: /home/trainee/Labsetup
   environment:
     DOCKER_BUILDKIT: "0"
+    # Set here only to silence compose's "variable is not set" warnings during build
+    # (the build uses OPENSSL_VERSION build-args, not these runtime flags).
+    FLAG_TASK1: "{{ flag_task1 }}"
+    FLAG_TASK2: "{{ flag_task2 }}"
+    FLAG_TASK3: "{{ flag_task3 }}"
 
 - name: Start the VULNERABLE Heartbleed server
   # Flags come from THIS task's environment only - no .env file is written to disk,

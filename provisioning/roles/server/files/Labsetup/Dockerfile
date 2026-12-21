@@ -3,7 +3,11 @@
 #   OPENSSL_VERSION=1.0.1g -> patched build used for the Task 3 "fix & verify" step
 #
 # gcc:4.9 gives an era-appropriate toolchain (OpenSSL 1.0.1x does not build cleanly on
-# modern gcc/glibc). The gcc:4.9 base image is pulled from Docker Hub at build time, so
+# modern gcc/glibc). The library is configured with `no-asm` and built with a SERIAL `make`
+# (no -j): OpenSSL 1.0.1's hand-written perlasm and its non-parallel-safe Makefile are the
+# two usual causes of a `make` failure here, and both are avoided this way (the Heartbleed
+# bug is in the C heartbeat code, so `no-asm` does not affect the vulnerability).
+# The gcc:4.9 base image is pulled from Docker Hub at build time, so
 # the sandbox needs outbound internet (topology.yml wires a router + WAN). The OpenSSL
 # SOURCE is vendored next to this Dockerfile (openssl-<ver>.tar.gz) and COPYed in, so the
 # build does NOT depend on openssl.org/ftp being reachable - a common build-time failure.
@@ -28,9 +32,13 @@ RUN set -eux; \
     fi; \
     tar xzf /build/src.tgz; \
     cd "openssl-${OPENSSL_VERSION}"; \
-    ./config --prefix="${OPENSSL_HOME}" shared -g; \
+    echo "=== configuring openssl ${OPENSSL_VERSION} ==="; \
+    ./config --prefix="${OPENSSL_HOME}" no-asm shared; \
+    echo "=== make depend ==="; \
     make depend; \
-    make -j"$(nproc)"; \
+    echo "=== make (serial) ==="; \
+    make; \
+    echo "=== make install_sw ==="; \
     make install_sw; \
     cd /; rm -rf /build
 
