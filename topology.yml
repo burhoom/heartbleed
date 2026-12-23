@@ -36,21 +36,21 @@ wan:
 
 networks:
   - name: heartbleed-lan
-    cidr: 10.9.0.0/24
+    cidr: 10.1.26.0/24
     accessible_by_user: True   # True => students can Open GUI / SSH into these hosts
 
 net_mappings:
   - host: attacker
     network: heartbleed-lan
-    ip: 10.9.0.10
+    ip: 10.1.26.23
 
   - host: server
     network: heartbleed-lan
-    ip: 10.9.0.5               # www.heartbleedlabelgg.com
+    ip: 10.1.26.9               # www.heartbleedlabelgg.com
 
 router_mappings:
   - router: router
     network: heartbleed-lan
-    ip: 10.9.0.1
+    ip: 10.1.26.1
 
 groups: []

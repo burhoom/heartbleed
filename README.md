@@ -14,11 +14,11 @@ This scenario follows the same proven structure as the companion
 ```
                 internet-connection (WAN, 100.100.100.0/24)
                                 |
-                           [ router ]  10.9.0.1
+                           [ router ]  10.1.26.1
                                 |
-                 heartbleed-lan (10.9.0.0/24, user-accessible)
+                 heartbleed-lan (10.1.26.0/24, user-accessible)
                     |                              |
-            [ attacker ] 10.9.0.10         [ server ] 10.9.0.5
+            [ attacker ] 10.1.26.23         [ server ] 10.1.26.9
             SEED Ubuntu                    SEED Ubuntu
             attack.py (Python 2)           Docker: OpenSSL 1.0.1f TLS svc :9443
                                            (www.heartbleedlabelgg.com)
@@ -26,9 +26,9 @@ This scenario follows the same proven structure as the companion
 
 | Host | Image | Flavor | IP | Role |
 |------|-------|--------|------|------|
-| attacker | seed | m1.medium | 10.9.0.10 | Student workstation; ships `attack.py` |
-| server | seed | m1.medium | 10.9.0.5 | Victim; vulnerable TLS service on TCP 9443 |
-| router | debian-12-x86_64 | m1.small | 10.9.0.1 | Gateway to the WAN (needed for the Docker base-image pull) |
+| attacker | seed | m1.medium | 10.1.26.23 | Student workstation; ships `attack.py` |
+| server | seed | m1.medium | 10.1.26.9 | Victim; vulnerable TLS service on TCP 9443 |
+| router | debian-12-x86_64 | m1.small | 10.1.26.1 | Gateway to the WAN (needed for the Docker base-image pull) |
 
 Student login on both boxes: **`trainee` / `Password123`** (sudo), created by the
 `user-access` community role — matching the Mitnick scenario.
